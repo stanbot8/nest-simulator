@@ -124,6 +124,12 @@ condition of
   For implementation details see the
   `IAF Integration Singularity <../model_details/IAF_Integration_Singularity.ipynb>`_ notebook.
 
+The refractory period starts after the spike step. NEST rounds ``t_ref`` to
+the nearest internal time tic, then rounds up to a whole number of simulation
+steps. With the default tic duration and a resolution of 0.25 ms, a refractory
+time of 1.85 ms holds the reset voltage for eight steps. The refractory decay
+of after-spike currents uses the specified ``t_ref`` (1.85 ms in this example).
+
 Parameters
 ++++++++++
 

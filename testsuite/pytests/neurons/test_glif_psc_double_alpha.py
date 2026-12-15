@@ -19,6 +19,7 @@
 # You should have received a copy of the GNU General Public License
 # along with NEST.  If not, see <http://www.gnu.org/licenses/>.
 
+import math
 import unittest
 
 import nest
@@ -245,6 +246,42 @@ class GLIFPSCTestCase(unittest.TestCase):
 
         self.ks_assert_spikes(spikes, expected_spikes)
         self.assertAlmostEqual(V_m[0], -78.85)
+
+    def test_refractory_time(self):
+        """Round the hold to simulation steps, but decay the current over t_ref."""
+        h = 0.25
+        # One duration falls between steps. The other is one floating-point
+        # increment above a grid point but represents the same number of tics.
+        for t_ref, steps in ((1.85, 8), (3.2500000000000004, 13)):
+            with self.subTest(t_ref=t_ref):
+                nest.ResetKernel()
+                nest.resolution = h
+                neuron = nest.Create(
+                    "glif_psc_double_alpha",
+                    params={
+                        "spike_dependent_threshold": False,
+                        "adapting_threshold": False,
+                        "after_spike_currents": True,
+                        "V_m": -30.0,
+                        "E_L": -70.0,
+                        "V_reset": -70.0,
+                        "t_ref": t_ref,
+                        "ASCurrents": [10.0, 0.0],
+                        "asc_decay": [0.1, 0.2],
+                        "asc_r": [1.0, 1.0],
+                        "asc_amps": [0.0, 0.0],
+                    },
+                )
+
+                # The first step spikes. Only the residual current can lift
+                # the membrane potential above reset when integration resumes.
+                nest.Simulate(h)
+                self.assertEqual(neuron.V_m, -70.0)
+                self.assertAlmostEqual(neuron.ASCurrents[0], 10.0 * math.exp(-0.1 * (h + t_ref)))
+                nest.Simulate(steps * h)
+                self.assertEqual(neuron.V_m, -70.0)
+                nest.Simulate(h)
+                self.assertGreater(neuron.V_m, -70.0)
 
     def test_double_alpha_synapse(self):
         """
